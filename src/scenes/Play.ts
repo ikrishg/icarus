@@ -439,8 +439,10 @@ export class Play extends Scene {
 		}
 		delete window.__icarusGetColliders;
 		delete window.__icarusGetLives;
-		delete window.__icarusPrepareLevel;
-		delete window.__icarusTouchChromeMetrics;
+		if (import.meta.env.DEV || import.meta.env.VITE_ENABLE_QA_HOOKS === 'true') {
+			delete window.__icarusPrepareLevel;
+			delete window.__icarusTouchChromeMetrics;
+		}
 	}
 
 	update() {
