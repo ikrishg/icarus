@@ -1806,6 +1806,28 @@ async function waitTouchSpawnLayoutSettled(
 	);
 }
 
+async function waitForTouchSpawnGrounded(page, timeoutMs = 6000) {
+	try {
+		await page.waitForFunction(
+			() => {
+				const play = window.__icarusGame?.scene.getScene('Play');
+				const body = play?.player?.sprite?.body;
+				return (
+					body &&
+					body.touching.down &&
+					Math.abs(body.velocity.y) < 12
+				);
+			},
+			undefined,
+			{ timeout: timeoutMs },
+		);
+		await page.waitForTimeout(250);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 async function runTouchSpawnSafety(baseUrl) {
 	const viewports = TOUCH_SPAWN_VIEWPORTS;
 	const failures = [];
@@ -1855,6 +1877,7 @@ async function runTouchSpawnSafety(baseUrl) {
 				);
 				await page.waitForTimeout(320);
 			}
+			await waitForTouchSpawnGrounded(page);
 			const result = await page.evaluate(async ({ idx, phase, vpWidth, spawnPad }) => {
 				const spriteOverlapsButtons = (playerRect, buttons) =>
 					buttons.some(
@@ -4322,9 +4345,29 @@ async function runPortraitUnfreezeCases(baseUrl) {
 	await page.waitForTimeout(200);
 	await portraitRoundTrip(page);
 	await waitForPlayReady(page, 20000);
-	await page.waitForTimeout(800);
+	await page.waitForFunction(
+		() => {
+			const play = window.__icarusGame?.scene.getScene('Play');
+			return play && !play.isResetting && !play.player?.isDead;
+		},
+		undefined,
+		{ timeout: 35000 },
+	);
+	await page.waitForTimeout(1200);
 	await page.locator('canvas').click();
 	const deathCase = await assertUnfrozenAndMoving(page);
+	if (!deathCase.ok) {
+		console.log(
+			JSON.stringify({
+				portraitDeathCaseFail: {
+					case: deathCase,
+					...(await page.evaluate(
+						() => window.__icarusPlayStateDump?.() ?? {},
+					)),
+				},
+			}),
+		);
+	}
 
 	// Loss card via real portal on a lose level
 	await resetPlayLevel(page, 4);
