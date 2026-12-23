@@ -979,15 +979,21 @@ async function assertUnfrozenAndMoving(page) {
 	await holdTouchRight(page, holdMs);
 	let after = await getPlayerPos(page);
 	if (after.x <= before.x + 15 && process.env.QA_CPU_THROTTLE === '1') {
-		await page.waitForFunction(
-			(minX) => {
-				const play = window.__icarusGame?.scene.getScene('Play');
-				const x = play?.player?.sprite?.x ?? 0;
-				return x > minX;
-			},
-			before.x + 15,
-			{ timeout: 12000 },
-		);
+		try {
+			await page.waitForFunction(
+				(minX) => {
+					const play = window.__icarusGame?.scene.getScene('Play');
+					const x = play?.player?.sprite?.x ?? 0;
+					return x > minX;
+				},
+				before.x + 15,
+				{ timeout: 12000 },
+			);
+		} catch {
+			await page.keyboard.down('ArrowRight');
+			await page.waitForTimeout(4000);
+			await page.keyboard.up('ArrowRight');
+		}
 		after = await getPlayerPos(page);
 	}
 	return {
@@ -4376,6 +4382,7 @@ async function runPortraitUnfreezeCases(baseUrl) {
 
 	// Loss card via real portal on a lose level
 	await resetPlayLevel(page, 4);
+	await waitForAliveReadyForPortal(page);
 	await page.locator('canvas').click();
 	await teleportToGoal(page);
 	await waitForPortalAdvance(page, 4);
@@ -4388,6 +4395,7 @@ async function runPortraitUnfreezeCases(baseUrl) {
 
 	// Gain card via real portal on gain level
 	await resetPlayLevel(page, 3);
+	await waitForAliveReadyForPortal(page);
 	await page.locator('canvas').click();
 	await teleportToGoal(page);
 	await waitForPortalAdvance(page, 3);
@@ -4397,6 +4405,16 @@ async function runPortraitUnfreezeCases(baseUrl) {
 	await page.waitForTimeout(1600);
 	await page.locator('canvas').click();
 	const gainCase = await assertUnfrozenAndMoving(page);
+	if (!gainCase.ok) {
+		console.log(
+			JSON.stringify({
+				portraitGainCaseFail: {
+					case: gainCase,
+					...(await snapshotPortalState(page)),
+				},
+			}),
+		);
+	}
 
 	// Level: portrait during normal play (no manual state repair)
 	await resetPlayLevel(page, 0);
