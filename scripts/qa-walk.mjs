@@ -1704,14 +1704,7 @@ async function waitTouchSpawnLayoutSettled(
 	timeoutMs = process.env.QA_CPU_THROTTLE === '1' ? 120000 : 35000,
 ) {
 	await page.waitForFunction(
-		() => {
-			if (window.__icarusIsTouchSpawnLayoutSettled?.() === true) {
-				return true;
-			}
-			const play = window.__icarusGame?.scene?.getScene('Play');
-			play?.handleDisplayResize?.();
-			return window.__icarusIsTouchSpawnLayoutSettled?.() === true;
-		},
+		() => window.__icarusIsTouchSpawnLayoutSettled?.() === true,
 		undefined,
 		{ timeout: timeoutMs },
 	);
