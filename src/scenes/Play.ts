@@ -1272,9 +1272,17 @@ export class Play extends Scene {
 		if (!isTouchDevice(this)) {
 			return { x: start.x, y: start.y };
 		}
+		const px = this.player.sprite.x;
+		if (
+			this.lastTouchSpawnPlacement &&
+			Math.abs(px - this.lastTouchSpawnPlacement.x) <= 12
+		) {
+			return { ...this.lastTouchSpawnPlacement };
+		}
 		const picked = this.pickTouchSpawnAtCurrentLayout();
 		if (picked) {
-			return this.finalizeTouchSpawnCoords(picked);
+			const out = this.finalizeTouchSpawnCoords(picked);
+			return { x: Math.round(out.x), y: out.y };
 		}
 		if (this.lastTouchSpawnPlacement) {
 			return { ...this.lastTouchSpawnPlacement };
