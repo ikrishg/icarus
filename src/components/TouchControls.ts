@@ -636,7 +636,9 @@ export class TouchControls {
 	/** Drop all virtual holds (e.g. after synthetic touch end in QA). */
 	releaseAllHolds(): void {
 		this.activeHolds.clear();
-		this.rolePointerCounts.clear();
+		for (const set of this.rolePointerCounts.values()) {
+			set.clear();
+		}
 		for (const slot of this.pointerReleaseHandlers) {
 			slot.pointerId = null;
 		}

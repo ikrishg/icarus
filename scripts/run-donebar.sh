@@ -59,20 +59,29 @@ run_isolated_walk() {
 
 touch_ok=0
 touch_attempt=0
+touch_fail=0
 touch_max_attempts=50
+touch_attempt_dir="${REPO_ROOT}/.donebar-touch-attempts"
+rm -rf "$touch_attempt_dir"
+mkdir -p "$touch_attempt_dir"
 while [ "$touch_ok" -lt 10 ]; do
   touch_attempt=$((touch_attempt + 1))
   if [ "$touch_attempt" -gt "$touch_max_attempts" ]; then
-    echo "TOUCH_ABORT attempts=${touch_attempt} ok=${touch_ok}" | tee -a "$LOG"
+    echo "TOUCH_ABORT attempts=${touch_attempt} ok=${touch_ok} fail=${touch_fail}" | tee -a "$LOG"
     exit 1
   fi
-  if run_isolated_walk "touch-${touch_attempt}" QA_TOUCH_SPAWN_ONLY=1 >/dev/null 2>&1; then
+  touch_attempt_json="${touch_attempt_dir}/touch-attempt-${touch_attempt}.json"
+  if run_isolated_walk "touch-${touch_attempt}" QA_TOUCH_SPAWN_ONLY=1 >"$touch_attempt_json" 2>"${touch_attempt_json}.err"; then
     touch_ok=$((touch_ok + 1))
+    echo "touchPASS attempt=${touch_attempt} ok=${touch_ok} json=${touch_attempt_json}" | tee -a "$LOG"
   else
-    echo "touchFAIL attempt=${touch_attempt} ok=${touch_ok}" | tee -a "$LOG"
+    touch_fail=$((touch_fail + 1))
+    echo "touchFAIL attempt=${touch_attempt} ok=${touch_ok} fail=${touch_fail}" | tee -a "$LOG"
+    echo "TOUCH_FAIL_ABORT attempt=${touch_attempt} json=${touch_attempt_json}" | tee -a "$LOG"
+    exit 1
   fi
 done
-echo "TOUCH_DONE ok=${touch_ok}/10 attempts=${touch_attempt}" | tee -a "$LOG"
+echo "TOUCH_DONE ok=${touch_ok}/10 attempts=${touch_attempt} fail=${touch_fail} touchJsonDir=${touch_attempt_dir}" | tee -a "$LOG"
 
 mid_json="/tmp/donebar-mid-death.json"
 if ! run_isolated_walk "mid-death" QA_MID_DEATH_RESIZE_ONLY=1 > "$mid_json" 2>"$mid_json.err"; then

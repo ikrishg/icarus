@@ -255,6 +255,43 @@ export class Play extends Scene {
 					layoutScale: this.touchControls?.getLayoutScale?.() ?? null,
 				};
 			};
+			window.__icarusPlayStateDump = () => {
+				const sprite = this.player?.sprite;
+				const body = sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+				const want = this.touchSpawnExpectedAtCurrentLayout?.();
+				return {
+					isDead: this.player?.isDead ?? null,
+					isResetting: this.isResetting,
+					isPaused: this.isPaused,
+					lives: this.lives,
+					pendingTouchDeathRespawn: this.pendingTouchDeathRespawn,
+					pendingTouchLandscapeSpawn: this.pendingTouchLandscapeSpawn,
+					portraitBlockerPauseActive: this.portraitBlockerPauseActive,
+					portraitMediaActive: this.portraitMediaActive,
+					lastWindowAspectPortrait: this.lastWindowAspectPortrait,
+					deathSequenceActive: this.deathSequence?.isEscBlocked?.() ?? null,
+					physicsPaused: this.physics?.world?.isPaused ?? null,
+					timePaused: this.time?.paused ?? null,
+					timeScale: this.time?.timeScale ?? null,
+					levelIndex: this.levelManager?.currentIndex ?? null,
+					playerX: sprite?.x ?? null,
+					playerY: sprite?.y ?? null,
+					wantX: want?.x ?? null,
+					wantY: want?.y ?? null,
+					layoutScale: this.touchControls?.getLayoutScale?.() ?? null,
+					touchVisible: this.touchControls?.visible ?? null,
+					velocityY: body?.velocity?.y ?? null,
+					blockedDown: body?.blocked?.down ?? null,
+					viewport: {
+						width: typeof window !== 'undefined' ? window.innerWidth : null,
+						height: typeof window !== 'undefined' ? window.innerHeight : null,
+					},
+					displaySize: {
+						width: this.scale?.displaySize?.width ?? null,
+						height: this.scale?.displaySize?.height ?? null,
+					},
+				};
+			};
 			window.__icarusPrepareLevel = (levelIndex: number) => {
 				try {
 					if (!this.scene?.isActive() || !this.player || !this.physics?.world) {
@@ -518,6 +555,9 @@ export class Play extends Scene {
 
 		this.clearLevelInstruction();
 		this.setGameplayHudVisible(false);
+		this.portraitBlockerPauseActive = false;
+		this.isPaused = false;
+		this.setGameplayClockPaused(false);
 		this.isResetting = true;
 		this.touchDeathMidResizePendingReconcile = false;
 		this.resizePushTimer?.remove(false);
@@ -625,7 +665,7 @@ export class Play extends Scene {
 		this.player.revive(spawnPos.x, spawnPos.y);
 		if (this.touchControls?.visible && !this.pendingTouchDeathRespawn) {
 			this.repositionTouchSpawnIfOverlappingButtons();
-			this.lastTouchSpawnPlacement = spawnPos;
+			this.syncLastTouchSpawnPlacementFromPlayer();
 		}
 		const deathSpawnTrack = window.__icarusDeathSpawnXTrack;
 		if (deathSpawnTrack?.active && this.isResetting) {
@@ -1152,6 +1192,13 @@ export class Play extends Scene {
 		) {
 			return;
 		}
+		if (
+			!this.preparingTouchLevelForQa &&
+			!this.pendingTouchDeathRespawn &&
+			!this.playerOverlapsTouchGameplayButtons()
+		) {
+			return;
+		}
 		this.resizePushTimer?.remove(false);
 		this.resizePushGeneration++;
 		this.resolveTouchSpawnPlacement(false);
@@ -1215,7 +1262,7 @@ export class Play extends Scene {
 		return { x: start.x, y: start.y };
 	}
 
-	/** Read-only expected spawn at current touch layout (matches resolve). */
+	/** Read-only expected spawn at current touch layout (never mutates layout or sprite). */
 	touchSpawnExpectedAtCurrentLayout(): { x: number; y: number } {
 		const start = this.levelManager.current.start;
 		if (!this.player?.sprite?.body || !this.touchControls?.visible) {
@@ -1224,17 +1271,7 @@ export class Play extends Scene {
 		if (!isTouchDevice(this)) {
 			return { x: start.x, y: start.y };
 		}
-		const sprite = this.player.sprite;
-		const prev = { x: sprite.x, y: sprite.y };
-		this.resetPlayerToLevelStartForSpawnPick();
-		try {
-			this.ensureTouchSpawnLayoutFits();
-			return this.touchSpawnCoordsAtCurrentLayoutScale();
-		} finally {
-			sprite.setPosition(prev.x, prev.y);
-			const body = sprite.body as Phaser.Physics.Arcade.Body;
-			body.updateFromGameObject();
-		}
+		return this.touchSpawnCoordsAtCurrentLayoutScale();
 	}
 
 	/** Expected spawn at current touch layout (matches resolveTouchSpawnPlacement). */
@@ -1350,7 +1387,6 @@ export class Play extends Scene {
 			this.touchDeathMidResizePendingReconcile = true;
 		}
 		if (!this.isResetting && !this.player?.isDead) {
-			this.syncPlayerToTouchSpawnAtCurrentLayout();
 			this.schedulePushClearOfTouchButtons();
 		}
 		this.touchSpawnLayoutEpochDone = this.touchSpawnLayoutEpoch;
@@ -1406,6 +1442,16 @@ export class Play extends Scene {
 			spriteHalfH,
 			buttons,
 		);
+	}
+
+	private syncLastTouchSpawnPlacementFromPlayer(): void {
+		if (!this.player?.sprite) {
+			return;
+		}
+		this.lastTouchSpawnPlacement = {
+			x: this.player.sprite.x,
+			y: this.player.sprite.y,
+		};
 	}
 
 	private repositionTouchSpawnIfOverlappingButtons(): void {
@@ -1595,15 +1641,13 @@ export class Play extends Scene {
 		if (isPortraitBlockerActive()) {
 			return true;
 		}
-		if (this.windowAspectIsPortrait()) {
-			return true;
-		}
 		if (typeof window === 'undefined') {
 			return false;
 		}
 		const dw = this.scale.displaySize.width;
 		const dh = this.scale.displaySize.height;
-		return dh > dw * 1.02;
+		// Stale portrait-shaped canvas while the window is landscape (not playable tablet portrait).
+		return dh > dw * 1.02 && !this.windowAspectIsPortrait();
 	}
 
 	/** Apply touch spawn for a death respawn using the current (landscape) layout. */
@@ -1622,9 +1666,9 @@ export class Play extends Scene {
 		}
 		this.touchControls.relayout();
 		this.relayoutTouchChromeHud();
-		const placed = this.resolveTouchSpawnPlacement(false);
+		this.resolveTouchSpawnPlacement(false);
 		this.repositionTouchSpawnIfOverlappingButtons();
-		this.lastTouchSpawnPlacement = placed;
+		this.syncLastTouchSpawnPlacementFromPlayer();
 		this.pendingTouchDeathRespawn = false;
 		this.pendingTouchLandscapeSpawn = false;
 		this.touchSpawnLayoutEpoch++;

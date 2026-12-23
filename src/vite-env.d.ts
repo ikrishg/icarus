@@ -20,4 +20,5 @@ interface Window {
 	__icarusEndDeathSpawnXTrack?: () => number[];
 	__icarusIsTouchSpawnLayoutSettled?: () => boolean;
 	__icarusTouchSpawnDiagnostics?: () => Record<string, unknown>;
+	__icarusPlayStateDump?: () => Record<string, unknown>;
 }

@@ -3922,6 +3922,261 @@ async function runTouchRelayoutClearsHold(baseUrl) {
 	};
 }
 
+async function runTouchSpawnPollProbe(baseUrl) {
+	const failures = [];
+	const cases = [
+		{ vp: { width: 844, height: 390 }, level: 6 },
+		{ vp: { width: 932, height: 430 }, level: 8 },
+	];
+	const browser = await launchChromium();
+	for (const { vp, level } of cases) {
+		const passivePage = await browser.newPage({
+			viewport: vp,
+			isMobile: true,
+			hasTouch: true,
+		});
+		await bootToPlay(passivePage, baseUrl);
+		await passivePage.evaluate(
+			(idx) => window.__icarusPrepareLevel?.(idx),
+			level - 1,
+		);
+		await passivePage.waitForTimeout(500);
+		const passive = await passivePage.evaluate(() => {
+			const play = window.__icarusGame?.scene.getScene('Play');
+			return {
+				layoutScale: play.touchControls.getLayoutScale(),
+				spawnX: play.player.sprite.x,
+				wantX: play.player.sprite.x,
+			};
+		});
+		await passivePage.close();
+
+		const pollPage = await browser.newPage({
+			viewport: vp,
+			isMobile: true,
+			hasTouch: true,
+		});
+		await bootToPlay(pollPage, baseUrl);
+		await pollPage.evaluate(
+			(idx) => window.__icarusPrepareLevel?.(idx),
+			level - 1,
+		);
+		await pollPage.waitForTimeout(500);
+		const poll = await pollPage.evaluate(async () => {
+			const play = window.__icarusGame?.scene.getScene('Play');
+			let layoutScale = play.touchControls.getLayoutScale();
+			const spawnX = play.player.sprite.x;
+			const changes = [
+				[0, spawnX, layoutScale, play.touchSpawnExpectedAtCurrentLayout().x],
+			];
+			for (let i = 0; i < 14; i++) {
+				await new Promise((r) => setTimeout(r, 50));
+				play.touchSpawnExpectedAtCurrentLayout();
+				layoutScale = play.touchControls.getLayoutScale();
+				changes.push([
+					(i + 1) * 50,
+					play.player.sprite.x,
+					layoutScale,
+					play.touchSpawnExpectedAtCurrentLayout().x,
+				]);
+			}
+			return {
+				layoutScale,
+				spawnX: play.player.sprite.x,
+				changes,
+			};
+		});
+		await pollPage.close();
+
+		if (
+			Math.abs(passive.spawnX - poll.spawnX) > 4 ||
+			Math.abs(poll.layoutScale - passive.layoutScale) > 0.001 ||
+			poll.layoutScale < passive.layoutScale - 0.001
+		) {
+			failures.push({
+				case: 'touchSpawnPollProbe',
+				level,
+				vp,
+				passive,
+				poll,
+			});
+		}
+	}
+	await closeChromium(browser);
+	return { touchSpawnPollProbeOk: failures.length === 0, failures };
+}
+
+async function runGreptileRegressionCases(baseUrl) {
+	const failures = [];
+	const browser = await launchChromium();
+
+	// Greptile v1TsJ: tablet portrait death must not leave pendingTouchDeathRespawn
+	// that snaps progress on rotate.
+	{
+		const page = await browser.newPage({
+			viewport: { width: 768, height: 1024 },
+			isMobile: true,
+			hasTouch: true,
+		});
+		await bootToPlay(page, baseUrl);
+		await page.evaluate(() => window.__icarusPrepareLevel?.(0));
+		await page.waitForTimeout(350);
+		await page.evaluate(() => {
+			window.__icarusGame?.scene.getScene('Play')?.killPlayer('fall', {
+				fast: true,
+				spendLife: false,
+			});
+		});
+		await page.waitForFunction(
+			() => {
+				const play = window.__icarusGame?.scene.getScene('Play');
+				return (
+					play &&
+					!play.isResetting &&
+					!play.player?.isDead &&
+					!play.pendingTouchDeathRespawn
+				);
+			},
+			undefined,
+			{ timeout: 15000 },
+		);
+		const spawnCheck = await page.evaluate(() => {
+			const play = window.__icarusGame?.scene.getScene('Play');
+			const start = play.levelManager.current.start;
+			const sprB = play.player.sprite.getBounds();
+			const leftButtons =
+				play.touchControls.getLeftMovementButtonBounds?.() ?? [];
+			const overlapsLeft = leftButtons.some(
+				(b) =>
+					sprB.left < b.right - 0.5 &&
+					sprB.right > b.left + 0.5 &&
+					sprB.top < b.bottom &&
+					sprB.bottom > b.top,
+			);
+			return {
+				spawnX: play.player.sprite.x,
+				startX: start.x,
+				overlapsLeft,
+			};
+		});
+		if (
+			spawnCheck.overlapsLeft ||
+			spawnCheck.spawnX <= spawnCheck.startX + 40
+		) {
+			failures.push({
+				case: 'tabletPortraitSpawnNotOnLeftArrow',
+				...spawnCheck,
+			});
+		}
+		const progressX = await page.evaluate(() => {
+			const play = window.__icarusGame?.scene.getScene('Play');
+			const start = play.levelManager.current.start;
+			play.player.sprite.setPosition(795, start.y);
+			play.player.sprite.body.updateFromGameObject();
+			return play.player.sprite.x;
+		});
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await page.evaluate(() => {
+			window.dispatchEvent(new Event('resize'));
+			window.visualViewport?.dispatchEvent(new Event('resize'));
+		});
+		await page.waitForTimeout(900);
+		const afterX = (await getPlayerPos(page)).x;
+		if (Math.abs(afterX - progressX) > 8) {
+			failures.push({
+				case: 'tabletPortraitRotatePreservesX',
+				progressX,
+				afterX,
+			});
+		}
+		await page.close();
+	}
+
+	// Greptile v7H9S: grounded in-place jump must survive a small resize.
+	{
+		const page = await browser.newPage({
+			viewport: { width: 844, height: 390 },
+			isMobile: true,
+			hasTouch: true,
+		});
+		await bootToPlay(page, baseUrl);
+		await page.evaluate(() => window.__icarusPrepareLevel?.(0));
+		await page.locator('canvas').click();
+		const jumpPoint = await touchPointForTarget(page, 'jump');
+		if (jumpPoint) {
+			await page.touchscreen.tap(jumpPoint.x, jumpPoint.y);
+		} else {
+			await page.keyboard.press('Space');
+		}
+		await page.waitForTimeout(120);
+		const before = await getPlayerPos(page);
+		await page.setViewportSize({ width: 854, height: 396 });
+		await page.evaluate(() => {
+			window.dispatchEvent(new Event('resize'));
+			window.visualViewport?.dispatchEvent(new Event('resize'));
+		});
+		await page.waitForTimeout(400);
+		const after = await getPlayerPos(page);
+		if (Math.abs(after.x - before.x) > 6 || Math.abs(after.y - before.y) > 6) {
+			failures.push({
+				case: 'resizePreservesGroundedJump',
+				before,
+				after,
+			});
+		}
+		await page.close();
+	}
+
+	// Greptile w-44l: releaseAllHolds must not break the next jump touch.
+	{
+		const page = await browser.newPage({
+			viewport: { width: 844, height: 390 },
+			isMobile: true,
+			hasTouch: true,
+		});
+		await bootToPlay(page, baseUrl);
+		await page.evaluate(() => window.__icarusPrepareLevel?.(0));
+		await page.locator('canvas').click();
+		const jumpPoint = await touchPointForTarget(page, 'jump');
+		if (jumpPoint) {
+			await page.evaluate(() => {
+				const play = window.__icarusGame?.scene.getScene('Play');
+				play.isPaused = false;
+				play.time.paused = false;
+				play.physics?.world?.resume?.();
+				play.player.controlsEnabled = true;
+			});
+			await page.evaluate(() => {
+				window.__icarusGame?.scene
+					.getScene('Play')
+					?.touchControls?.releaseAllHolds?.();
+			});
+			await page.waitForTimeout(200);
+			const errors = [];
+			page.on('pageerror', (err) => errors.push(String(err)));
+			const jumped = await probeTouchJumpWorked(page, jumpPoint);
+			if (errors.length > 0 || !jumped) {
+				failures.push({
+					case: 'releaseAllHoldsJump',
+					jumped,
+					errors,
+				});
+			}
+		} else {
+			failures.push({ case: 'releaseAllHoldsJump', reason: 'no-jump-target' });
+		}
+		await page.close();
+	}
+
+	const spawnProbe = await runTouchSpawnPollProbe(baseUrl);
+	if (!spawnProbe.touchSpawnPollProbeOk) {
+		failures.push(...spawnProbe.failures);
+	}
+
+	await closeChromium(browser);
+	return { greptileRegressionOk: failures.length === 0, failures };
+}
+
 async function runPortraitUnfreezeCases(baseUrl) {
 	const browser = await launchChromium();
 	const page = await browser.newPage({
@@ -4005,14 +4260,23 @@ async function runPortraitUnfreezeCases(baseUrl) {
 			spendLife: false,
 		});
 	});
-	await page.waitForFunction(
-		() => {
-			const play = window.__icarusGame?.scene.getScene('Play');
-			return play && !play.isResetting && !play.player?.isDead;
-		},
-		undefined,
-		{ timeout: 20000 },
-	);
+	try {
+		await page.waitForFunction(
+			() => {
+				const play = window.__icarusGame?.scene.getScene('Play');
+				return play && !play.isResetting && !play.player?.isDead;
+			},
+			undefined,
+			{ timeout: 20000 },
+		);
+	} catch (error) {
+		const playState = await page.evaluate(
+			() => window.__icarusPlayStateDump?.() ?? { dumpMissing: true },
+		);
+		throw new Error(
+			`portrait death settle timeout: ${error?.message ?? error}\nplayState=${JSON.stringify(playState)}`,
+		);
+	}
 	await page.setViewportSize({ width: 844, height: 390 });
 	await page.evaluate(() => {
 		window.dispatchEvent(new Event('resize'));
@@ -4712,6 +4976,16 @@ async function main() {
 		const portraitUnfreeze = await runPortraitUnfreezeCases(baseUrl);
 		logQaJson({ portraitUnfreeze });
 		await exitQaWalk(portraitUnfreeze.portraitUnfreezeOk ? 0 : 1);
+	}
+	if (process.env.QA_GREPTILE_REGRESSION_ONLY === '1') {
+		const greptileRegression = await runGreptileRegressionCases(baseUrl);
+		logQaJson({ greptileRegression });
+		await exitQaWalk(greptileRegression.greptileRegressionOk ? 0 : 1);
+	}
+	if (process.env.QA_SPAWN_PROBE_ONLY === '1') {
+		const touchSpawnPollProbe = await runTouchSpawnPollProbe(baseUrl);
+		logQaJson({ touchSpawnPollProbe });
+		await exitQaWalk(touchSpawnPollProbe.touchSpawnPollProbeOk ? 0 : 1);
 	}
 	if (process.env.QA_L15_ONLY === '1') {
 		const l15RealKeys = await runL15RealKeys(baseUrl);
