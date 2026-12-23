@@ -1412,8 +1412,18 @@ export class Play extends Scene {
 		}
 		this.touchSpawnLayoutEpochDone = this.touchSpawnLayoutEpoch;
 		this.touchSpawnSettledAtFrame = this.game.loop.frame;
-		if (!this.isResetting) {
-			this.reconcileTouchSpawnSpriteWithExpected();
+		if (!this.isResetting && !this.player?.isDead) {
+			const body = this.player.sprite.body as Phaser.Physics.Arcade.Body;
+			const groundedInPlace =
+				body.touching.down &&
+				Math.abs(body.velocity.y) <= 12 &&
+				Math.abs(body.velocity.x) <= 12 &&
+				!this.pendingTouchLandscapeSpawn &&
+				!this.pendingTouchDeathRespawn &&
+				!this.playerOverlapsTouchGameplayButtons();
+			if (!groundedInPlace) {
+				this.reconcileTouchSpawnSpriteWithExpected();
+			}
 		}
 	}
 

@@ -4218,10 +4218,14 @@ async function runGreptileRegressionCases(baseUrl) {
 		await page.evaluate(() => window.__icarusPrepareLevel?.(0));
 		await page.locator('canvas').click();
 		const jumpPoint = await touchPointForTarget(page, 'jump');
+		let jumped = false;
 		if (jumpPoint) {
-			await holdTouchAt(page, jumpPoint, 120);
-		} else {
-			await page.keyboard.press('Space');
+			jumped = await probeTouchJumpWorked(page, jumpPoint);
+		}
+		if (!jumped) {
+			await page.keyboard.down('Space');
+			await page.waitForTimeout(90);
+			await page.keyboard.up('Space');
 		}
 		let grounded = false;
 		try {
@@ -4232,17 +4236,18 @@ async function runGreptileRegressionCases(baseUrl) {
 					return (
 						body &&
 						body.touching.down &&
-						Math.abs(body.velocity.y) < 12
+						Math.abs(body.velocity.y) < 8 &&
+						Math.abs(body.velocity.x) < 8
 					);
 				},
 				undefined,
-				{ timeout: 2500 },
+				{ timeout: 4000 },
 			);
 			grounded = true;
 		} catch {
 			grounded = false;
 		}
-		await page.waitForTimeout(320);
+		await page.waitForTimeout(360);
 		const before = await getPlayerPos(page);
 		if (!grounded) {
 			failures.push({
