@@ -628,7 +628,7 @@ export class Play extends Scene {
 						this.levelManager.goto(0);
 					}
 				}
-				this.restartCurrentLevel();
+				this.restartCurrentLevel({ fromDeathRebuild: true });
 			},
 			onComplete: () => {
 				if (this.player) {
@@ -650,12 +650,14 @@ export class Play extends Scene {
 		});
 	}
 
-	restartCurrentLevel() {
+	restartCurrentLevel(options?: { fromDeathRebuild?: boolean }) {
 		if (!this.player) return;
 
-		this.deathLifecycleGen++;
-		this.deathBackupTimer?.remove(false);
-		this.deathSequence?.cancelPending();
+		if (!options?.fromDeathRebuild) {
+			this.deathLifecycleGen++;
+			this.deathBackupTimer?.remove(false);
+			this.deathSequence?.cancelPending();
+		}
 
 		const levelIndex = this.levelManager.currentIndex;
 		this.lastTouchSpawnPlacement = null;
@@ -1077,19 +1079,7 @@ export class Play extends Scene {
 	}
 
 	isTouchSpawnLayoutSettled(): boolean {
-		if (this.touchSpawnLayoutEpochDone !== this.touchSpawnLayoutEpoch) {
-			return false;
-		}
-		if (
-			import.meta.env.VITE_ENABLE_QA_HOOKS === 'true' &&
-			this.touchControls?.visible &&
-			this.player?.sprite?.body &&
-			isTouchDevice(this)
-		) {
-			const want = this.touchSpawnExpectedAtCurrentLayout();
-			return Math.abs(this.player.sprite.x - Math.round(want.x)) <= 4;
-		}
-		return true;
+		return this.touchSpawnLayoutEpochDone === this.touchSpawnLayoutEpoch;
 	}
 
 	private touchSpawnCoordsAtCurrentLayoutScale(): { x: number; y: number } {
@@ -1283,7 +1273,7 @@ export class Play extends Scene {
 		if (this.touchSpawnMeetsQaHazardMargin(fallback, start.y)) {
 			return { x: fallback, y: start.y };
 		}
-		return { x: start.x, y: start.y };
+		return { x: Math.max(start.x, clusterMin), y: start.y };
 	}
 
 	/** Read-only expected spawn at current touch layout (never mutates layout or sprite). */
