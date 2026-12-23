@@ -343,6 +343,7 @@ export class Play extends Scene {
 						) {
 							const spawn = this.resolveTouchSpawnPlacement(false);
 							this.applyTouchSpawnSpriteCoords(spawn);
+							this.syncLastTouchSpawnPlacementFromPlayer();
 						}
 						this.setupLevelColliders();
 						this.reconcileTouchSpawnSpriteWithExpected();
@@ -1150,9 +1151,19 @@ export class Play extends Scene {
 		if (this.touchResizePreservesPlayerProgress()) {
 			return;
 		}
+		const sprB = this.player.sprite.getBounds();
+		const spriteHalfW = (sprB.right - sprB.left) / 2;
+		const clusterMin = this.touchControls.getMinSpawnX(spriteHalfW);
 		const want = this.touchSpawnExpectedAtCurrentLayout();
 		const tol = 4;
 		const px = this.player.sprite.x;
+		if (px < clusterMin - tol) {
+			this.applyTouchSpawnSpriteCoords({
+				x: Math.max(want.x, clusterMin),
+				y: want.y,
+			});
+			return;
+		}
 		if (Math.abs(px - want.x) <= tol) {
 			return;
 		}
@@ -1273,9 +1284,14 @@ export class Play extends Scene {
 			return { x: start.x, y: start.y };
 		}
 		const px = this.player.sprite.x;
+		const sprB = this.player.sprite.getBounds();
+		const spriteHalfW = (sprB.right - sprB.left) / 2;
+		const clusterMin = this.touchControls.getMinSpawnX(spriteHalfW);
 		if (
 			this.lastTouchSpawnPlacement &&
-			Math.abs(px - this.lastTouchSpawnPlacement.x) <= 12
+			Math.abs(px - this.lastTouchSpawnPlacement.x) <= 12 &&
+			px >= clusterMin - 4 &&
+			this.lastTouchSpawnPlacement.x >= clusterMin - 4
 		) {
 			return { ...this.lastTouchSpawnPlacement };
 		}
