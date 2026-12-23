@@ -320,6 +320,7 @@ export class Play extends Scene {
 						this.player.revive(spawn.x, spawn.y);
 						if (this.touchControls?.visible) {
 							this.repositionTouchSpawnIfOverlappingButtons();
+							this.syncLastTouchSpawnPlacementFromPlayer();
 						}
 						this.portraitBlockerPauseActive = false;
 						this.isPaused = false;
@@ -1271,7 +1272,14 @@ export class Play extends Scene {
 		if (!isTouchDevice(this)) {
 			return { x: start.x, y: start.y };
 		}
-		return this.touchSpawnCoordsAtCurrentLayoutScale();
+		const picked = this.pickTouchSpawnAtCurrentLayout();
+		if (picked) {
+			return this.finalizeTouchSpawnCoords(picked);
+		}
+		if (this.lastTouchSpawnPlacement) {
+			return { ...this.lastTouchSpawnPlacement };
+		}
+		return { x: start.x, y: start.y };
 	}
 
 	/** Expected spawn at current touch layout (matches resolveTouchSpawnPlacement). */
