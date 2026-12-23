@@ -144,6 +144,8 @@ export class Play extends Scene {
 	private runEndedOnDeath = false;
 	private resizePushGeneration = 0;
 	private resizePushTimer?: Phaser.Time.TimerEvent;
+	private deathBackupTimer?: Phaser.Time.TimerEvent;
+	private deathLifecycleGen = 0;
 	/** QA prepareLevel: defer fireball timers until touch spawn layout settles. */
 	suppressFireballClockCommit = false;
 	private touchSpawnLayoutEpoch = 0;
@@ -297,6 +299,9 @@ export class Play extends Scene {
 					if (!this.scene?.isActive() || !this.player || !this.physics?.world) {
 						return false;
 					}
+					this.deathLifecycleGen++;
+					this.deathBackupTimer?.remove(false);
+					this.deathSequence?.cancelPending();
 					const world = this.physics.world;
 					const wasPaused = world.isPaused;
 					try {
@@ -555,6 +560,11 @@ export class Play extends Scene {
 		const fast = options.fast === true;
 		const spendLife = options.spendLife !== false;
 
+		this.deathLifecycleGen++;
+		this.deathBackupTimer?.remove(false);
+		this.deathSequence.cancelPending();
+		const deathLifeGen = this.deathLifecycleGen;
+
 		this.clearLevelInstruction();
 		this.setGameplayHudVisible(false);
 		this.portraitBlockerPauseActive = false;
@@ -630,7 +640,10 @@ export class Play extends Scene {
 				finishDeath();
 			},
 		});
-		this.time.delayedCall(fast ? 800 : 1850, () => {
+		this.deathBackupTimer = this.time.delayedCall(fast ? 800 : 1850, () => {
+			if (deathLifeGen !== this.deathLifecycleGen) {
+				return;
+			}
 			if (this.isResetting) {
 				finishDeath();
 			}
@@ -639,6 +652,10 @@ export class Play extends Scene {
 
 	restartCurrentLevel() {
 		if (!this.player) return;
+
+		this.deathLifecycleGen++;
+		this.deathBackupTimer?.remove(false);
+		this.deathSequence?.cancelPending();
 
 		const levelIndex = this.levelManager.currentIndex;
 		this.lastTouchSpawnPlacement = null;
@@ -1119,11 +1136,6 @@ export class Play extends Scene {
 			return;
 		}
 		if (this.preparingTouchLevelForQa) {
-			if (this.touchControls?.visible && this.player?.sprite?.body) {
-				this.applyTouchSpawnSpriteCoords(
-					this.touchSpawnExpectedAtCurrentLayout(),
-				);
-			}
 			return;
 		}
 		if (
@@ -1283,27 +1295,14 @@ export class Play extends Scene {
 		if (!isTouchDevice(this)) {
 			return { x: start.x, y: start.y };
 		}
-		const px = this.player.sprite.x;
-		const sprB = this.player.sprite.getBounds();
-		const spriteHalfW = (sprB.right - sprB.left) / 2;
-		const clusterMin = this.touchControls.getMinSpawnX(spriteHalfW);
-		if (
-			this.lastTouchSpawnPlacement &&
-			Math.abs(px - this.lastTouchSpawnPlacement.x) <= 12 &&
-			px >= clusterMin - 4 &&
-			this.lastTouchSpawnPlacement.x >= clusterMin - 4
-		) {
-			return { ...this.lastTouchSpawnPlacement };
-		}
 		const picked = this.pickTouchSpawnAtCurrentLayout();
 		if (picked) {
 			const out = this.finalizeTouchSpawnCoords(picked);
 			return { x: Math.round(out.x), y: out.y };
 		}
-		if (this.lastTouchSpawnPlacement) {
-			return { ...this.lastTouchSpawnPlacement };
-		}
-		return { x: start.x, y: start.y };
+		const fallback = this.touchSpawnFallbackPosition();
+		const out = this.finalizeTouchSpawnCoords(fallback);
+		return { x: Math.round(out.x), y: out.y };
 	}
 
 	/** Expected spawn at current touch layout (matches resolveTouchSpawnPlacement). */

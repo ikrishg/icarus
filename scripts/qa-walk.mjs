@@ -295,6 +295,54 @@ async function teleportToGoal(page) {
 	});
 }
 
+async function snapshotPortalState(page) {
+	return page.evaluate(() => {
+		const play = window.__icarusGame?.scene.getScene('Play');
+		const modalTexts = [];
+		if (play) {
+			for (const c of play.children.list) {
+				if (
+					c.type === 'Text' &&
+					c.depth >= 20 &&
+					typeof c.text === 'string'
+				) {
+					modalTexts.push(c.text.slice(0, 120));
+				}
+			}
+		}
+		return {
+			levelIndex: play?.levelManager?.currentIndex ?? null,
+			levelTitle: play?.levelManager?.current?.title ?? null,
+			isResetting: play?.isResetting ?? null,
+			isDead: play?.player?.isDead ?? null,
+			bodyEnable: play?.player?.sprite?.body?.enable ?? null,
+			modalTexts,
+		};
+	});
+}
+
+async function waitForAliveReadyForPortal(page, timeoutMs = 15000) {
+	try {
+		await page.waitForFunction(
+			() => {
+				const play = window.__icarusGame?.scene.getScene('Play');
+				if (!play?.player?.sprite?.body) return false;
+				const body = play.player.sprite.body;
+				return (
+					!play.isResetting &&
+					!play.player.isDead &&
+					body.enable !== false
+				);
+			},
+			undefined,
+			{ timeout: timeoutMs },
+		);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 async function waitForPortalAdvance(page, startIndex, timeoutMs = 10000) {
 	try {
 		await page.waitForFunction(
@@ -403,9 +451,32 @@ async function advanceLevelsViaPortal(page, count) {
 			advanced.push(false);
 			break;
 		}
+		const ready = await waitForAliveReadyForPortal(page);
+		if (!ready) {
+			console.log(
+				JSON.stringify({
+					portalAdvanceFail: {
+						step,
+						phase: 'preTeleport',
+						...(await snapshotPortalState(page)),
+					},
+				}),
+			);
+			advanced.push(false);
+			break;
+		}
 		await page.locator('canvas').click();
 		const teleported = await teleportToGoal(page);
 		if (!teleported) {
+			console.log(
+				JSON.stringify({
+					portalAdvanceFail: {
+						step,
+						phase: 'teleport',
+						...(await snapshotPortalState(page)),
+					},
+				}),
+			);
 			advanced.push(false);
 			break;
 		}
@@ -414,12 +485,37 @@ async function advanceLevelsViaPortal(page, count) {
 		}
 		const sawAdvance = await waitForPortalAdvance(page, startIndex);
 		if (!sawAdvance) {
+			console.log(
+				JSON.stringify({
+					portalAdvanceFail: {
+						step,
+						phase: 'waitAdvance',
+						startIndex,
+						...(await snapshotPortalState(page)),
+					},
+				}),
+			);
 			advanced.push(false);
 			break;
 		}
 		const cleared = await dismissAbilityModals(page, startIndex);
 		const endIndex = await getLevelIndex(page);
-		advanced.push(cleared && endIndex === startIndex + 1);
+		const ok = cleared && endIndex === startIndex + 1;
+		if (!ok) {
+			console.log(
+				JSON.stringify({
+					portalAdvanceFail: {
+						step,
+						phase: 'postModal',
+						startIndex,
+						endIndex,
+						cleared,
+						...(await snapshotPortalState(page)),
+					},
+				}),
+			);
+		}
+		advanced.push(ok);
 	}
 	return advanced;
 }
@@ -1920,6 +2016,9 @@ async function runTouchSpawnSafety(baseUrl) {
 					feasible,
 					phase,
 					diag,
+					boundsMin,
+					clusterMin,
+					velocityY: body?.velocity?.y ?? null,
 				};
 			}, { idx: level, phase, vpWidth: vp.width, spawnPad: TOUCH_SPAWN_PAD });
 			if (!result.ok) {
@@ -4097,25 +4196,52 @@ async function runGreptileRegressionCases(baseUrl) {
 		await page.locator('canvas').click();
 		const jumpPoint = await touchPointForTarget(page, 'jump');
 		if (jumpPoint) {
-			await page.touchscreen.tap(jumpPoint.x, jumpPoint.y);
+			await holdTouchAt(page, jumpPoint, 120);
 		} else {
 			await page.keyboard.press('Space');
 		}
-		await page.waitForTimeout(120);
+		let grounded = false;
+		try {
+			await page.waitForFunction(
+				() => {
+					const play = window.__icarusGame?.scene.getScene('Play');
+					const body = play?.player?.sprite?.body;
+					return (
+						body &&
+						body.touching.down &&
+						Math.abs(body.velocity.y) < 12
+					);
+				},
+				undefined,
+				{ timeout: 2500 },
+			);
+			grounded = true;
+		} catch {
+			grounded = false;
+		}
+		await page.waitForTimeout(320);
 		const before = await getPlayerPos(page);
-		await page.setViewportSize({ width: 854, height: 396 });
-		await page.evaluate(() => {
-			window.dispatchEvent(new Event('resize'));
-			window.visualViewport?.dispatchEvent(new Event('resize'));
-		});
-		await page.waitForTimeout(400);
-		const after = await getPlayerPos(page);
-		if (Math.abs(after.x - before.x) > 6 || Math.abs(after.y - before.y) > 6) {
+		if (!grounded) {
 			failures.push({
 				case: 'resizePreservesGroundedJump',
+				reason: 'notGroundedBeforeResize',
 				before,
-				after,
 			});
+		} else {
+			await page.setViewportSize({ width: 820, height: 380 });
+			await page.evaluate(() => {
+				window.dispatchEvent(new Event('resize'));
+				window.visualViewport?.dispatchEvent(new Event('resize'));
+			});
+			await page.waitForTimeout(400);
+			const after = await getPlayerPos(page);
+			if (Math.abs(after.x - before.x) > 6 || Math.abs(after.y - before.y) > 6) {
+				failures.push({
+					case: 'resizePreservesGroundedJump',
+					before,
+					after,
+				});
+			}
 		}
 		await page.close();
 	}
@@ -4234,14 +4360,33 @@ async function runPortraitUnfreezeCases(baseUrl) {
 
 	// Portal transition: rotate during the 500ms level-complete delay
 	await resetPlayLevel(page, 0);
+	await waitForAliveReadyForPortal(page);
 	await page.locator('canvas').click();
 	await teleportToGoal(page);
 	await page.waitForTimeout(80);
 	await portraitRoundTrip(page);
+	const portalStartIndex = 0;
+	const sawPortalAdvance = await waitForPortalAdvance(
+		page,
+		portalStartIndex,
+		25000,
+	);
+	await dismissAbilityModals(page, portalStartIndex);
 	await waitForPlayReady(page, 25000);
-	await dismissAbilityModals(page, 0);
 	await page.locator('canvas').click();
 	const portalTransitionCase = await assertUnfrozenAndMoving(page);
+	if (!portalTransitionCase.ok) {
+		console.log(
+			JSON.stringify({
+				portalTransitionCaseFail: {
+					sawPortalAdvance,
+					levelIndex: await getLevelIndex(page),
+					case: portalTransitionCase,
+					...(await snapshotPortalState(page)),
+				},
+			}),
+		);
+	}
 
 	// Death in portrait, then rotate back to landscape
 	await resetPlayLevel(page, 0);
@@ -4695,17 +4840,43 @@ async function runMobile(baseUrl) {
 	}
 
 	const startIndex = await getLevelIndex(page);
+	await waitForAliveReadyForPortal(page);
 	await page.locator('canvas').click({ force: true });
 	const teleported = await teleportToGoal(page);
-	for (let frame = 0; frame < 8; frame++) {
-		await page.waitForTimeout(50);
-	}
-	const sawAdvance = await waitForPortalAdvance(page, startIndex);
 	let portalMobileLevel2 = false;
-	if (teleported && sawAdvance) {
-		portalMobileLevel2 = await dismissAbilityModals(page, startIndex);
-		portalMobileLevel2 =
-			portalMobileLevel2 && (await getLevelIndex(page)) === startIndex + 1;
+	if (!teleported) {
+		console.log(
+			JSON.stringify({
+				portalMobileFail: {
+					phase: 'teleport',
+					...(await snapshotPortalState(page)),
+				},
+			}),
+		);
+	} else {
+		for (let frame = 0; frame < 8; frame++) {
+			await page.waitForTimeout(50);
+		}
+		const sawAdvance = await waitForPortalAdvance(page, startIndex);
+		if (teleported && sawAdvance) {
+			portalMobileLevel2 = await dismissAbilityModals(page, startIndex);
+			portalMobileLevel2 =
+				portalMobileLevel2 &&
+				(await getLevelIndex(page)) === startIndex + 1;
+		}
+		if (!portalMobileLevel2) {
+			console.log(
+				JSON.stringify({
+					portalMobileFail: {
+						phase: 'postAdvance',
+						startIndex,
+						teleported,
+						sawAdvance,
+						...(await snapshotPortalState(page)),
+					},
+				}),
+			);
+		}
 	}
 
 	return {
@@ -4923,15 +5094,33 @@ async function runProdBundleDebugGlobals(baseUrl) {
 	const { readFileSync, readdirSync } = await import('node:fs');
 	const { join } = await import('node:path');
 	const distDir = join(process.cwd(), 'dist');
-	const files = readdirSync(distDir).filter((f) => f.endsWith('.js'));
+	const walkJs = (dir) => {
+		const out = [];
+		for (const ent of readdirSync(dir, { withFileTypes: true })) {
+			const full = join(dir, ent.name);
+			if (ent.isDirectory()) {
+				out.push(...walkJs(full));
+			} else if (ent.name.endsWith('.js')) {
+				out.push(full);
+			}
+		}
+		return out;
+	};
+	const files = walkJs(distDir);
+	const forbidden = ['__icarusPrepareLevel', '__icarusTouchChromeMetrics'];
 	let leaked = [];
-	for (const file of files) {
-		const text = readFileSync(join(distDir, file), 'utf8');
-		if (text.includes('__icarusPrepareLevel')) leaked.push(file);
-		if (text.includes('__icarusTouchChromeMetrics')) leaked.push(`${file}:metrics`);
+	for (const filePath of files) {
+		const text = readFileSync(filePath, 'utf8');
+		const rel = filePath.slice(distDir.length + 1);
+		for (const token of forbidden) {
+			if (text.includes(token)) {
+				leaked.push(`${rel}:${token}`);
+			}
+		}
 	}
 	return {
-		prodBundleDebugGlobalsOk: leaked.length === 0,
+		prodBundleDebugGlobalsOk: files.length > 0 && leaked.length === 0,
+		scannedJsCount: files.length,
 		leaked,
 	};
 }

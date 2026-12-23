@@ -31,13 +31,55 @@ export class DeathSequence {
 	private escBlocked = false;
 	private jumpKeyHandler?: (event: KeyboardEvent) => void;
 	private active = false;
+	private runGeneration = 0;
+	private pendingTimers: Phaser.Time.TimerEvent[] = [];
 
 	constructor(scene: Scene, player: Player) {
 		this.scene = scene;
 		this.player = player;
 	}
 
+	/** Drop pending death timers and visuals (QA prepare / new death / level reset). */
+	cancelPending(): void {
+		this.runGeneration++;
+		for (const timer of this.pendingTimers) {
+			timer.remove(false);
+		}
+		this.pendingTimers = [];
+		this.clearJumpListener();
+		this.teardownVisuals();
+		this.active = false;
+		this.escBlocked = false;
+		this.jumpBuffer = false;
+	}
+
+	private teardownVisuals(): void {
+		if (this.overlay?.active) {
+			this.scene.tweens.killTweensOf(this.overlay);
+			this.overlay.destroy();
+		}
+		this.overlay = undefined;
+		this.causeText?.destroy();
+		this.causeText = undefined;
+		this.splash?.destroy();
+		this.splash = undefined;
+		this.particles?.destroy();
+		this.particles = undefined;
+	}
+
+	private schedule(delay: number, gen: number, fn: () => void): void {
+		const timer = this.scene.time.delayedCall(delay, () => {
+			if (gen !== this.runGeneration) {
+				return;
+			}
+			fn();
+		});
+		this.pendingTimers.push(timer);
+	}
+
 	run(cause: DeathCause, options: DeathSequenceOptions): void {
+		this.cancelPending();
+		const gen = this.runGeneration;
 		const { fast, onComplete } = options;
 		const totalMs = fast ? 700 : 1600;
 		const sprite = this.player.sprite;
@@ -57,14 +99,14 @@ export class DeathSequence {
 		sprite.setAngularVelocity(0);
 
 		this.scene.physics.pause();
-		this.scene.time.delayedCall(fast ? 60 : 90, () => {
+		this.schedule(fast ? 60 : 90, gen, () => {
 			this.scene.physics.resume();
 		});
 
-		this.scene.time.delayedCall(30, () => {
+		this.schedule(30, gen, () => {
 			sprite.setTintFill(PALETTE.cloudWhite);
 		});
-		this.scene.time.delayedCall(90, () => {
+		this.schedule(90, gen, () => {
 			sprite.clearTint();
 		});
 
@@ -83,13 +125,13 @@ export class DeathSequence {
 		}
 
 		if (!fast) {
-			this.scene.time.delayedCall(90, () => {
+			this.schedule(90, gen, () => {
 				if (this.scene.anims.exists('icarus-melt')) {
 					sprite.play('icarus-melt');
 				}
 				this.spawnParticles();
 			});
-			this.scene.time.delayedCall(510, () => {
+			this.schedule(510, gen, () => {
 				if (this.scene.anims.exists('icarus-fall')) {
 					sprite.play('icarus-fall');
 				}
@@ -110,7 +152,7 @@ export class DeathSequence {
 				});
 			});
 		} else {
-			this.scene.time.delayedCall(90, () => {
+			this.schedule(90, gen, () => {
 				if (this.scene.anims.exists('icarus-fall')) {
 					sprite.play('icarus-fall');
 				}
@@ -121,7 +163,7 @@ export class DeathSequence {
 
 		const fadeStart = fast ? 300 : 900;
 		const fadeDuration = fast ? 150 : 300;
-		this.scene.time.delayedCall(fadeStart, () => {
+		this.schedule(fadeStart, gen, () => {
 			this.overlay = this.scene.add
 				.rectangle(
 					0,
@@ -178,17 +220,20 @@ export class DeathSequence {
 		});
 
 		const rebuildAt = fast ? 450 : 1200;
-		this.scene.time.delayedCall(rebuildAt, () => {
+		this.schedule(rebuildAt, gen, () => {
 			body.enable = false;
 			sprite.setVelocity(0, 0);
 			sprite.setAngle(0);
 			options.onRebuild();
+			if (gen !== this.runGeneration) {
+				return;
+			}
 			this.player.isDead = true;
 			this.player.controlsEnabled = false;
 		});
 
 		const fadeInAt = fast ? 450 : 1350;
-		this.scene.time.delayedCall(fadeInAt, () => {
+		this.schedule(fadeInAt, gen, () => {
 			if (this.overlay) {
 				this.scene.tweens.add({
 					targets: this.overlay,
@@ -205,7 +250,7 @@ export class DeathSequence {
 			this.particles?.destroy();
 		});
 
-		this.scene.time.delayedCall(fadeInAt, () => {
+		this.schedule(fadeInAt, gen, () => {
 			if (this.scene.anims.exists('icarus-rise')) {
 				sprite.play('icarus-rise');
 			}
@@ -217,7 +262,7 @@ export class DeathSequence {
 			this.scene.input.keyboard?.on('keydown', this.jumpKeyHandler);
 		});
 
-		this.scene.time.delayedCall(totalMs, () => {
+		this.schedule(totalMs, gen, () => {
 			this.clearJumpListener();
 			this.escBlocked = false;
 			this.active = false;

@@ -97,6 +97,20 @@ if ! run_isolated_walk "probe" QA_DEATH_ROTATE_PROBE=1 > "$probe_json" 2>"$probe
 fi
 echo PROBE_DONE | tee -a "$LOG"
 
+greptile_json="/tmp/donebar-greptile.json"
+if ! run_isolated_walk "greptile" QA_GREPTILE_REGRESSION_ONLY=1 >"$greptile_json" 2>"$greptile_json.err"; then
+  echo GREPTILE_FAIL | tee -a "$LOG"
+  exit 1
+fi
+echo GREPTILE_REGRESSION_DONE | tee -a "$LOG"
+
+spawn_probe_json="/tmp/donebar-spawn-probe.json"
+if ! run_isolated_walk "spawn-probe" QA_SPAWN_PROBE_ONLY=1 >"$spawn_probe_json" 2>"$spawn_probe_json.err"; then
+  echo SPAWN_PROBE_FAIL | tee -a "$LOG"
+  exit 1
+fi
+echo SPAWN_PROBE_DONE | tee -a "$LOG"
+
 for i in 1 2 3 4 5; do
   echo "t$i" | tee -a "$LOG"
   json="/tmp/donebar-t$i.json"
