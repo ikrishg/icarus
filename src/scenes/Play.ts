@@ -355,6 +355,8 @@ export class Play extends Scene {
 						this.resizePushTimer?.remove(false);
 						this.resizePushGeneration++;
 						this.preparingTouchLevelForQa = false;
+						this.touchSpawnLayoutEpochDone = this.touchSpawnLayoutEpoch;
+						this.touchSpawnSettledAtFrame = this.game.loop.frame;
 						return true;
 					} finally {
 						if (wasPaused) {
@@ -1412,8 +1414,6 @@ export class Play extends Scene {
 		if (!this.isResetting && !this.player?.isDead) {
 			this.schedulePushClearOfTouchButtons();
 		}
-		this.touchSpawnLayoutEpochDone = this.touchSpawnLayoutEpoch;
-		this.touchSpawnSettledAtFrame = this.game.loop.frame;
 		if (!this.isResetting && !this.player?.isDead) {
 			const body = this.player.sprite.body as Phaser.Physics.Arcade.Body;
 			const groundedInPlace =
@@ -1427,6 +1427,8 @@ export class Play extends Scene {
 				this.reconcileTouchSpawnSpriteWithExpected();
 			}
 		}
+		this.touchSpawnLayoutEpochDone = this.touchSpawnLayoutEpoch;
+		this.touchSpawnSettledAtFrame = this.game.loop.frame;
 	}
 
 	private touchResizePreservesPlayerProgress(): boolean {
