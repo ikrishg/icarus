@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reseter.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reseter.css@3.0.1" />
     <link rel="stylesheet" href="style.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,11 +13,70 @@
     />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png" />
-    <title>Icarus</title>
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <title>Icarus: a browser platformer about giving up your powers</title>
+    <meta
+      name="description"
+      content="A free browser platformer. Every few levels you give up one of your powers, and you still have to reach the sun. Play with a keyboard or on a touch screen."
+    />
+    <link rel="canonical" href="https://icarus.krishg.com/" />
+    <meta name="theme-color" content="#1b1b1c" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Icarus" />
+    <meta property="og:title" content="Icarus" />
+    <meta
+      property="og:description"
+      content="Fly too high and even thou shalt fall. A free browser platformer where you give up a power every few levels."
+    />
+    <meta property="og:url" content="https://icarus.krishg.com/" />
+    <meta property="og:image" content="https://icarus.krishg.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Icarus in flight below stepped platforms, with the game's title and a sun portal"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "Icarus",
+        "url": "https://icarus.krishg.com/",
+        "image": "https://icarus.krishg.com/og.png",
+        "description": "A browser platformer where you give up a power every few levels and still have to reach the sun.",
+        "genre": "Platformer",
+        "gamePlatform": "Web browser",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "playMode": "https://schema.org/SinglePlayer",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": {
+          "@type": "Person",
+          "name": "Krish Gupta",
+          "url": "https://krishg.com/"
+        },
+        "award": "Third place, Daydream Delhi game jam",
+        "sameAs": [
+          "https://github.com/ikrishg/icarus",
+          "https://ikrishg.itch.io/icarus"
+        ]
+      }
+    </script>
+    <script type="module" src="src/analytics.ts"></script>
   </head>
 
   <body>
     <main id="icarus-window"></main>
     <script defer type="module" src="src/index.ts"></script>
+    <noscript>
+      <h1>Icarus</h1>
+      <p>
+        A browser platformer where you give up a power every few levels. It
+        needs JavaScript to run.
+      </p>
+    </noscript>
   </body>
 </html>

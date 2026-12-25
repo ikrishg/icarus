@@ -1,5 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
+import { announce } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 import { PALETTE, PALETTE_HEX } from '../util/palette';
 import { sanitizePixelFont } from '../util/text';
@@ -70,6 +71,10 @@ export class Dead extends Scene {
 			.setOrigin(0.5)
 			.setAlpha(0.95)
 			.setDepth(4);
+
+		announce(
+			`${this.deadHeadline.text}. ${this.deadBody.text} ${this.keyHints.text}.`,
+		);
 
 		this.input.keyboard?.once('keydown', () => {
 			this.scene.start('Menu');

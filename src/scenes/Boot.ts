@@ -11,7 +11,14 @@ export class Boot extends Scene {
 	}
 
 	create() {
-		// Start the Preloader scene
-		this.scene.start('Preloader');
+		// Canvas text does not redraw when a web font arrives late, so wait for
+		// it before drawing. Give up after 2 seconds if the font is blocked.
+		const start = () => this.scene.start('Preloader');
+		const font = Promise.all([
+			document.fonts.load('400 48px "Pixelify Sans"'),
+			document.fonts.load('700 48px "Pixelify Sans"'),
+		]);
+		const timeout = new Promise((resolve) => setTimeout(resolve, 2000));
+		Promise.race([font, timeout]).then(start, start);
 	}
 }

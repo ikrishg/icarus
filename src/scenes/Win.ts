@@ -1,5 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
+import { announce } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 import { PALETTE, PALETTE_HEX } from '../util/palette';
 import { sanitizePixelFont } from '../util/text';
@@ -54,7 +55,7 @@ export class Win extends Scene {
 				WIDTH / 2,
 				bodyY,
 				sanitizePixelFont(
-					`You lost ${this.giftsLost} gifts on the way up. The wax held long enough.`,
+					`You lost ${this.giftsLost} ${this.giftsLost === 1 ? 'gift' : 'gifts'} on the way up. The wax held long enough.`,
 				),
 				{
 					font: `${bodyFontSize}px Pixelify Sans`,
@@ -86,6 +87,10 @@ export class Win extends Scene {
 			repeat: -1,
 			ease: 'Sine.easeInOut',
 		});
+
+		announce(
+			`${this.winHeadline.text}. ${this.winBody.text} ${this.keyHints.text}.`,
+		);
 
 		this.input.keyboard?.once('keydown', () => {
 			this.scene.start('Menu');
