@@ -6,6 +6,16 @@ import {
 	registerDeathPlaceholderTextures,
 } from '../util/generateDeathAssets';
 
+const AUDIO_KEYS = [
+	'instruments',
+	'battle-beats',
+	'battle-climax',
+	'success',
+	'death',
+	'shoot',
+	'shot',
+];
+
 export class Preloader extends Scene {
 	private wordmarkImage?: Phaser.GameObjects.Image;
 
@@ -136,17 +146,40 @@ export class Preloader extends Scene {
 		});
 
 		// Load audio files
-		this.load.audio('instruments', 'assets/instruments.ogg');
-		this.load.audio('battle-beats', 'assets/battle-beats.ogg');
+		// Safari before 18.4 cannot play Ogg, so each file has an MP3 fallback.
+		// Phaser downloads only the first format the browser supports.
+		const oggOrMp3 = (name: string) => [
+			`assets/${name}.ogg`,
+			`assets/${name}.mp3`,
+		];
+		this.load.audio('instruments', oggOrMp3('instruments'));
+		this.load.audio('battle-beats', oggOrMp3('battle-beats'));
 		this.load.audio('battle-climax', 'assets/battle-climax.mp3');
 
-		this.load.audio('success', 'assets/success.wav');
-		this.load.audio('death', 'assets/death.ogg');
-		this.load.audio('shoot', 'assets/shoot.wav');
-		this.load.audio('shot', 'assets/shot.wav');
+		this.load.audio('success', oggOrMp3('success'));
+		this.load.audio('death', oggOrMp3('death'));
+		this.load.audio('shoot', oggOrMp3('shoot'));
+		this.load.audio('shot', oggOrMp3('shot'));
+	}
+
+	/**
+	 * Phaser throws when a scene plays a sound that did not load, which would
+	 * freeze the game on the title screen. Play silence instead.
+	 */
+	private silenceMissingAudio() {
+		if (!(this.sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
+		for (const key of AUDIO_KEYS) {
+			if (this.cache.audio.exists(key)) continue;
+			const { context } = this.sound;
+			this.cache.audio.add(
+				key,
+				context.createBuffer(1, context.sampleRate, context.sampleRate),
+			);
+		}
 	}
 
 	create() {
+		this.silenceMissingAudio();
 		registerDeathPlaceholderTextures(this);
 		registerDeathAnimations(this);
 

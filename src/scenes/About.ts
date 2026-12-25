@@ -1,5 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
+import { announce } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 import { PALETTE } from '../util/palette';
 import { sanitizePixelFont } from '../util/text';
@@ -77,6 +78,11 @@ Arrows or WASD to move. Up, W or Space to jump. Q to dash. E to shoot. Shift+R r
 			.setOrigin(1, 1)
 			.setAlpha(0.95)
 			.setDepth(4);
+
+		const read = () =>
+			announce(`About. ${this.creditsBody.text} Press any key or tap to go back.`);
+		read();
+		this.events.on('wake', read);
 
 		this.input.on('pointerdown', () => {
 			this.scene.switch('Menu');

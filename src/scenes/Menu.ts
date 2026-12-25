@@ -1,5 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
+import { announce } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 
 export class Menu extends Scene {
@@ -40,8 +41,10 @@ export class Menu extends Scene {
 			this.input.keyboard?.off('keydown', this.menuKeyHandler);
 		}
 
-		// Stop all music and play menu music
-		this.sound.stopAll();
+		// Remove old tracks instead of only stopping them. Play looks tracks up by
+		// key and would find a stopped copy from the last run, then stack a new
+		// copy on every death or level change.
+		this.sound.removeAll();
 		const music = this.sound.add('instruments', { loop: true, volume: 0.5 });
 		music.play();
 
@@ -97,7 +100,10 @@ export class Menu extends Scene {
 				.setDepth(6);
 
 			menuText.on('pointerdown', () => this.activateIndex(i));
-			menuText.on('pointerover', () => this.setSelected(i));
+			menuText.on('pointerover', () => {
+				this.setSelected(i);
+				this.announceSelection();
+			});
 
 			this.menu.push(menuText);
 		});
@@ -106,6 +112,9 @@ export class Menu extends Scene {
 		this.menuBackdrop.setDepth(4);
 
 		this.setSelected(0);
+		this.announceMenu();
+		this.events.off('wake', this.announceMenu, this);
+		this.events.on('wake', this.announceMenu, this);
 
 		this.menuKeyHandler = (event: KeyboardEvent) => {
 			switch (event.code) {
@@ -124,6 +133,17 @@ export class Menu extends Scene {
 			}
 		};
 		this.input.keyboard?.on('keydown', this.menuKeyHandler);
+	}
+
+	announceMenu() {
+		announce(
+			`Menu. ${this.navigation[this.selectedIndex].key} selected. Up and down arrows to choose, Enter to open, or tap an item.`,
+		);
+	}
+
+	announceSelection() {
+		const i = this.selectedIndex;
+		announce(`${this.navigation[i].key}, ${i + 1} of ${this.navigation.length}`);
 	}
 
 	setSelected(index: number) {
@@ -185,6 +205,7 @@ export class Menu extends Scene {
 		const next =
 			(this.selectedIndex + delta + this.menu.length) % this.menu.length;
 		this.setSelected(next);
+		this.announceSelection();
 	}
 
 	activateIndex(i: number) {
@@ -193,6 +214,7 @@ export class Menu extends Scene {
 		if (scene) {
 			this.sound.play('success', { volume: 0.6 });
 			if (scene === 'Play') {
+				announce('Game started. Escape pauses.');
 				this.scene.start('Play');
 			} else {
 				this.scene.switch(scene);
