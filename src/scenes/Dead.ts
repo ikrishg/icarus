@@ -73,7 +73,7 @@ export class Dead extends Scene {
 			.setDepth(4);
 
 		announce(
-			`${this.deadHeadline.text}. ${this.deadBody.text} ${this.keyHints.text}.`,
+			`${this.deadHeadline.text}. ${this.deadBody.text} Press any key or tap to return.`,
 		);
 
 		this.input.keyboard?.once('keydown', () => {

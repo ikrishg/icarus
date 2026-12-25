@@ -89,7 +89,7 @@ export class Win extends Scene {
 		});
 
 		announce(
-			`${this.winHeadline.text}. ${this.winBody.text} ${this.keyHints.text}.`,
+			`${this.winHeadline.text}. ${this.winBody.text} Press any key or tap to return.`,
 		);
 
 		this.input.keyboard?.once('keydown', () => {

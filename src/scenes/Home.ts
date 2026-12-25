@@ -46,7 +46,7 @@ export class Home extends Scene {
 			ease: 'Sine.easeInOut',
 		});
 
-		announce('Icarus. Press any key to start.');
+		announce('Icarus. Press any key or tap to start.');
 
 		this.input.once('pointerdown', () => {
 			this.startGame();

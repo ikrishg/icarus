@@ -80,7 +80,7 @@ Arrows or WASD to move. Up, W or Space to jump. Q to dash. E to shoot. Shift+R r
 			.setDepth(4);
 
 		const read = () =>
-			announce(`About. ${this.creditsBody.text} Press any key to go back.`);
+			announce(`About. ${this.creditsBody.text} Press any key or tap to go back.`);
 		read();
 		this.events.on('wake', read);
 

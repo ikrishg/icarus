@@ -100,7 +100,10 @@ export class Menu extends Scene {
 				.setDepth(6);
 
 			menuText.on('pointerdown', () => this.activateIndex(i));
-			menuText.on('pointerover', () => this.setSelected(i));
+			menuText.on('pointerover', () => {
+				this.setSelected(i);
+				this.announceSelection();
+			});
 
 			this.menu.push(menuText);
 		});
@@ -134,8 +137,13 @@ export class Menu extends Scene {
 
 	announceMenu() {
 		announce(
-			`Menu. ${this.navigation[this.selectedIndex].key} selected. Up and down arrows to choose, Enter to open.`,
+			`Menu. ${this.navigation[this.selectedIndex].key} selected. Up and down arrows to choose, Enter to open, or tap an item.`,
 		);
+	}
+
+	announceSelection() {
+		const i = this.selectedIndex;
+		announce(`${this.navigation[i].key}, ${i + 1} of ${this.navigation.length}`);
 	}
 
 	setSelected(index: number) {
@@ -197,9 +205,7 @@ export class Menu extends Scene {
 		const next =
 			(this.selectedIndex + delta + this.menu.length) % this.menu.length;
 		this.setSelected(next);
-		announce(
-			`${this.navigation[next].key}, ${next + 1} of ${this.navigation.length}`,
-		);
+		this.announceSelection();
 	}
 
 	activateIndex(i: number) {

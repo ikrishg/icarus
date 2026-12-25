@@ -79,7 +79,7 @@ Source: github.com/ikrishg/icarus`,
 			.setDepth(4);
 
 		const read = () =>
-			announce(`Credits. ${this.creditsBody.text} Press any key to go back.`);
+			announce(`Credits. ${this.creditsBody.text} Press any key or tap to go back.`);
 		read();
 		this.events.on('wake', read);
 
