@@ -1,6 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
-import { announce } from '../util/announce';
+import { announce, setButtons } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 import { PALETTE, PALETTE_HEX } from '../util/palette';
 import { sanitizePixelFont } from '../util/text';
@@ -75,6 +75,11 @@ export class Dead extends Scene {
 		announce(
 			`${this.deadHeadline.text}. ${this.deadBody.text} Press any key or tap to return.`,
 		);
+
+		setButtons({
+			label: 'Back to menu',
+			press: () => this.scene.start('Menu'),
+		});
 
 		this.input.keyboard?.once('keydown', () => {
 			this.scene.start('Menu');

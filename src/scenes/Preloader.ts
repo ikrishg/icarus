@@ -167,14 +167,21 @@ export class Preloader extends Scene {
 	 * freeze the game on the title screen. Play silence instead.
 	 */
 	private silenceMissingAudio() {
-		if (!(this.sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
 		for (const key of AUDIO_KEYS) {
 			if (this.cache.audio.exists(key)) continue;
-			const { context } = this.sound;
-			this.cache.audio.add(
-				key,
-				context.createBuffer(1, context.sampleRate, context.sampleRate),
-			);
+			if (this.sound instanceof Phaser.Sound.WebAudioSoundManager) {
+				const { context } = this.sound;
+				this.cache.audio.add(
+					key,
+					context.createBuffer(1, context.sampleRate, context.sampleRate),
+				);
+			} else if (this.sound instanceof Phaser.Sound.HTML5AudioSoundManager) {
+				// The fallback without Web Audio takes a list of audio elements.
+				// One with no source stays silent.
+				const tag = new Audio();
+				tag.dataset.used = 'false';
+				this.cache.audio.add(key, [tag]);
+			}
 		}
 	}
 

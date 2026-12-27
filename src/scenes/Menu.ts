@@ -1,6 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
-import { announce } from '../util/announce';
+import { announce, setButtons } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 
 export class Menu extends Scene {
@@ -100,9 +100,11 @@ export class Menu extends Scene {
 				.setDepth(6);
 
 			menuText.on('pointerdown', () => this.activateIndex(i));
-			menuText.on('pointerover', () => {
+			menuText.on('pointerover', (pointer: Phaser.Input.Pointer) => {
 				this.setSelected(i);
-				this.announceSelection();
+				// A tap fires this after pointerdown, and would talk over what
+				// activateIndex() just announced.
+				if (!pointer.wasTouch) this.announceSelection();
 			});
 
 			this.menu.push(menuText);
@@ -136,6 +138,13 @@ export class Menu extends Scene {
 	}
 
 	announceMenu() {
+		setButtons(
+			...this.navigation.map((item, i) => ({
+				label: item.key,
+				press: () => this.activateIndex(i),
+				focus: () => this.setSelected(i),
+			})),
+		);
 		announce(
 			`Menu. ${this.navigation[this.selectedIndex].key} selected. Up and down arrows to choose, Enter to open, or tap an item.`,
 		);

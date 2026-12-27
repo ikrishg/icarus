@@ -1,6 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
-import { announce } from '../util/announce';
+import { announce, setButtons } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 import { PALETTE_HEX } from '../util/palette';
 import { sanitizePixelFont } from '../util/text';
@@ -47,6 +47,8 @@ export class Home extends Scene {
 		});
 
 		announce('Icarus. Press any key or tap to start.');
+
+		setButtons({ label: 'Start', press: () => this.startGame() });
 
 		this.input.once('pointerdown', () => {
 			this.startGame();
