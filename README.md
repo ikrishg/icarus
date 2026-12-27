@@ -1,7 +1,7 @@
 <div align="center">
 <img src="https://github.com/ikrishg/icarus/raw/main/.github/icarus.png" alt="Icarus Logo" height="100"/>
 <h1>Icarus</h1>
-<p>🏆 WINNER DAYDREAM DELHI 🏆</p>
+<p>🏆 Third place, Daydream Delhi game jam 🏆</p>
 <p>Fly too high and even thou shalt fall.</p>
 <p><a href="https://icarus.krishg.com">Play at icarus.krishg.com</a></p>
 </div>
@@ -10,7 +10,18 @@
 
 [![](https://github.com/ikrishg/icarus/raw/main/.github/gameplay.webp)](https://icarus.krishg.com)
 
-You can play the game on <a href="https://icarus.krishg.com">icarus.krishg.com</a>
+You can play the game on <a href="https://icarus.krishg.com">icarus.krishg.com</a> or on [itch.io](https://ikrishg.itch.io/icarus).
+
+| Action            | Keys                |
+| ----------------- | ------------------- |
+| Move              | Arrow keys or A / D |
+| Jump, flap        | Up, W or Space      |
+| Dash              | Q                   |
+| Shoot             | E                   |
+| Restart the level | Shift + R           |
+| Pause             | Esc                 |
+
+On a touch screen, buttons appear on the canvas.
 
 ## Gallery
 
@@ -25,9 +36,23 @@ You can play the game on <a href="https://icarus.krishg.com">icarus.krishg.com</
 2. [Typescript](https://www.typescriptlang.org/) — Type Safety in JavaScript
 3. [Bun](http://bun.sh/) — Fast Runtime for JavaScript
 
+## Development
+
+You need [Bun](https://bun.sh/).
+
+```sh
+bun install
+bun run dev    # http://localhost:8080
+bun run build  # writes dist/
+```
+
+Every push to `main` with a `feat` or `fix` commit makes a release, then deploys to Cloudflare Pages and itch.io.
+
+Google Analytics is off unless the `VITE_GA_ID` repository variable is set.
+
 ## Inspiration
 
-The Fall of Icarus is a classic greek tale of tragedy and sacrifice. Icarus is given wings, but if he shall fly two low, they'll get soaked from the water sprays and become incapable of flight, if he shall fly too high, the sun will melt the wax that held together the wings and he shall fall down. Icarus soars up above near the sun and has his wings melt, and drowns in an ocean after. This game's protagonist is Icarus and sacrifices.
+The Fall of Icarus is a classic Greek tale of tragedy and sacrifice. Icarus is given wings, but if he shall fly too low, they'll get soaked from the water sprays and become incapable of flight, if he shall fly too high, the sun will melt the wax that held together the wings and he shall fall down. Icarus soars up above near the sun and has his wings melt, and drowns in an ocean after. This game's protagonist is Icarus and sacrifices.
 
 ## Concept
 
@@ -52,8 +77,9 @@ Abilities: Flight, Vision, Shoot, Dash, Movement
 
 ### Music
 
-- `intruments.ogg`,`battle-beats.ogg` — https://opengameart.org/content/experimenting-with-greek-instrument-samples
+- `instruments.ogg`, `battle-beats.ogg` — https://opengameart.org/content/experimenting-with-greek-instrument-samples
 - `battle-climax.mp3` — https://opengameart.org/content/walking-with-poseidon
-- `success.wav` — https://opengameart.org/content/gui-sound-effects
+- `success.ogg` — https://opengameart.org/content/gui-sound-effects
 - `death.ogg` — https://opengameart.org/content/8bit-death-whirl
-- `shoot.wav`,`shot.wav` — https://opengameart.org/content/impactsgunsfx
+- `shoot.ogg`, `shot.ogg` — https://opengameart.org/content/impactsgunsfx
+- The `.mp3` copies are converted from the same files, for browsers without Ogg support

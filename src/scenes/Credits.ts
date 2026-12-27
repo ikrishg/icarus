@@ -1,5 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
+import { announce, setButtons } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 import { PALETTE } from '../util/palette';
 import { sanitizePixelFont } from '../util/text';
@@ -76,6 +77,16 @@ Source: github.com/ikrishg/icarus`,
 			.setOrigin(1, 1)
 			.setAlpha(0.95)
 			.setDepth(4);
+
+		const read = () => {
+			announce(`Credits. ${this.creditsBody.text} Press any key or tap to go back.`);
+			setButtons({
+				label: 'Back to menu',
+				press: () => this.scene.switch('Menu'),
+			});
+		};
+		read();
+		this.events.on('wake', read);
 
 		this.input.on('pointerdown', () => {
 			this.scene.switch('Menu');

@@ -128,6 +128,8 @@ jobs:
           bun-version-file: .bun-version
 
       - name: Build Website
+        env:
+          VITE_GA_ID: ${{ vars.VITE_GA_ID }}
         run: |
           bun install --frozen-lockfile
           bun run build

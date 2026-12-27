@@ -5,6 +5,7 @@ import { LevelManager } from '../components/LevelManager';
 import { Player } from '../components/Player';
 import { TouchControls } from '../components/TouchControls';
 import type { PlayerAbilities } from '../util/types';
+import { setButtons } from '../util/announce';
 import { DEPTH_PLAY_HUD_TEXT, PLAY_HUD_CLEARANCE_Y } from '../util/constants';
 import { DeathSequence, type DeathCause } from '../components/DeathSequence';
 import { isDebugPlayEnabled } from '../util/debug';
@@ -119,6 +120,7 @@ export class Play extends Scene {
 	}
 
 	create() {
+		setButtons();
 		this.resetRunState();
 
 		// Stop all music and play battle music
