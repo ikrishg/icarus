@@ -1,6 +1,6 @@
 import { type GameObjects, Scene } from 'phaser';
 import { BackgroundManager } from '../components/Background';
-import { announce, setButtons } from '../util/announce';
+import { announce, followFocus, setButtons } from '../util/announce';
 import { HEIGHT, WIDTH } from '../util/constants';
 
 export class Menu extends Scene {
@@ -214,6 +214,7 @@ export class Menu extends Scene {
 		const next =
 			(this.selectedIndex + delta + this.menu.length) % this.menu.length;
 		this.setSelected(next);
+		followFocus(next);
 		this.announceSelection();
 	}
 

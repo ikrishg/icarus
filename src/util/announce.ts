@@ -32,9 +32,17 @@ export function setButtons(
 		controls.style.cssText =
 			'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;';
 		// Without this, Enter or Space on a button also reaches the game's own
-		// key handlers and acts twice.
-		controls.addEventListener('keydown', (event) => {
+		// key handlers and acts twice, and after a run Phaser cancels the Space
+		// keyup that Firefox needs to click the button.
+		const keep = (event: KeyboardEvent) => {
 			if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+		};
+		controls.addEventListener('keydown', keep);
+		controls.addEventListener('keyup', keep);
+		// Tab moves to the buttons, so it must not count as "any key".
+		document.addEventListener('keydown', (event) => {
+			const moving = event.key === 'Tab' || event.key === 'Shift';
+			if (moving && controls?.hasChildNodes()) event.stopPropagation();
 		});
 		document.body.appendChild(controls);
 	}
@@ -48,4 +56,10 @@ export function setButtons(
 			return button;
 		}),
 	);
+}
+
+/** Keeps a focused button in step when the arrow keys move the selection. */
+export function followFocus(index: number): void {
+	if (!controls?.contains(document.activeElement)) return;
+	(controls.children[index] as HTMLElement | undefined)?.focus();
 }
