@@ -64,6 +64,9 @@ export function setButtons(
  */
 export function followFocus(index: number): boolean {
 	if (!controls?.contains(document.activeElement)) return false;
-	(controls.children[index] as HTMLElement | undefined)?.focus();
+	const button = controls.children[index] as HTMLElement | undefined;
+	// Hovering moves the selection but not focus, so it may already be there.
+	if (!button || button === document.activeElement) return false;
+	button.focus();
 	return true;
 }
