@@ -58,8 +58,12 @@ export function setButtons(
 	);
 }
 
-/** Keeps a focused button in step when the arrow keys move the selection. */
-export function followFocus(index: number): void {
-	if (!controls?.contains(document.activeElement)) return;
+/**
+ * Keeps a focused button in step when the arrow keys move the selection.
+ * Returns whether focus moved, which screen readers announce by themselves.
+ */
+export function followFocus(index: number): boolean {
+	if (!controls?.contains(document.activeElement)) return false;
 	(controls.children[index] as HTMLElement | undefined)?.focus();
+	return true;
 }

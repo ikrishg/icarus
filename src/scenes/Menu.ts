@@ -214,8 +214,7 @@ export class Menu extends Scene {
 		const next =
 			(this.selectedIndex + delta + this.menu.length) % this.menu.length;
 		this.setSelected(next);
-		followFocus(next);
-		this.announceSelection();
+		if (!followFocus(next)) this.announceSelection();
 	}
 
 	activateIndex(i: number) {
